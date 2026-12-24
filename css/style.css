@@ -846,3 +846,11 @@ details.rulers ol { margin: 6px 0 0 18px; padding: 0; }
 .schemes { margin-bottom: 14px; }
 .scheme-card { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: var(--radius); background: var(--panel); border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent); }
 .scheme-bar span { background: var(--accent) !important; }
+
+/* Struggles (Patch 21.14) */
+.struggle-card { background: color-mix(in srgb, #5aa9e6 12%, var(--panel)); border-color: color-mix(in srgb, #5aa9e6 55%, transparent); }
+.struggle-card .pill { background: #5aa9e6; color: #071a2a; }
+.phase-list { margin: 2px 0; padding-left: 20px; font-size: 0.85rem; }
+.phase-list li.past { opacity: 0.55; text-decoration: line-through; }
+.phase-list li.now { font-weight: 700; }
+.struggle-chip { cursor: pointer; }

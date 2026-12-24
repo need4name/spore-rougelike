@@ -809,6 +809,83 @@ G.SCULPT = [
 G.SCULPT_BY_ID = {}; G.SCULPT.forEach((x) => { G.SCULPT_BY_ID[x.id] = x; });
 G.COLOR_KEYS = ['hue', 'belly', 'accent', 'accent2']; // hue sliders, 0-359
 
+// ======================= STRUGGLES =======================
+// Long crises that run through three phases. Each phase changes the rules while it lasts; events along the way
+// (catalysts) push it on or hold it back. You choose your part (a stance), and each stance ends it its own way.
+//   start(run)  when it can begin (once per lineage, a small chance each turn)
+//   phases      name, mods while it lasts, onStart effects when it begins (halved losses if you endure)
+//   stances     endure / profit / end: mods while you hold it, speed (how fast it moves on), cost per turn
+G.STRUGGLES = {
+  ice_age: { stage: 'creature', name: 'The Ice Age', icon: '❄️', start: (run) => run.stageTurn >= 10,
+    desc: 'The world is cooling. Ice creeps down from the poles and the seas grow cold.',
+    phases: [
+      { name: 'The Cooling', mods: { foodPerTurn: -1 } },
+      { name: 'The Glaciers', mods: { foodPerTurn: -2, spd: -1 }, onStart: { popPct: -0.08 } },
+      { name: 'The Thaw', mods: { foodPerTurn: 1 } },
+    ],
+    stances: {
+      endure: { name: 'Huddle and endure', desc: 'Stay together and wait it out: fewer losses, slow to pass.', mods: { damageReduce: 1, foodPerTurn: 1 }, speed: 1, soft: true },
+      profit: { name: 'Hunt the starving', desc: 'The cold weakens everything else: feast on it.', mods: { huntBonus: 2, str: 1 }, speed: 1 },
+      end: { name: 'Lead your kind somewhere warmer', desc: 'A long, hungry journey that gets you out of the cold sooner.', mods: { spd: 1 }, speed: 2, cost: { food: 1 } },
+    },
+    endings: {
+      endure: { name: 'Cold-hardened', text: 'Your kind came through the ice together, tougher for it.', effect: { boon: { name: 'Cold-hardened', mods: { tou: 1, damageReduce: 1 }, lasting: true } } },
+      profit: { name: 'Winter hunters', text: 'While others starved, your kind grew fat.', effect: { dna: 8, boon: { name: 'Winter hunters', mods: { huntBonus: 1, str: 1 }, lasting: true } } },
+      end: { name: 'The long walk', text: 'Your kind found warmer lands, and remembers the way.', effect: { popMaxPct: 0.1, boon: { name: 'Far walkers', mods: { spd: 1, exploreBonus: 1 }, lasting: true } } },
+    } },
+  drought: { stage: 'tribe', name: 'The Great Drought', icon: '☀️', start: (run) => run.stageTurn >= 6,
+    desc: 'The rains have failed. Rivers shrink to mud and the grass turns to dust.',
+    phases: [
+      { name: 'The Dry Season', mods: { foodPerTurn: -1 } },
+      { name: 'The Dust', mods: { foodPerTurn: -2, maxPop: -1 }, onStart: { popPct: -0.06 } },
+      { name: 'The Rains', mods: { foodPerTurn: 2 } },
+    ],
+    stances: {
+      endure: { name: 'Ration everything', desc: 'Every mouthful counted: fewer losses, slow to pass.', mods: { upkeep: -1 }, speed: 1, soft: true },
+      profit: { name: 'Hold the last wells', desc: 'Guard the water, and make others pay for it.', mods: { str: 1, foodPerTurn: 1 }, speed: 1, onPick: { neighbourOpinion: -15 } },
+      end: { name: 'Dig deep wells', desc: 'Hard, costly work that ends the thirst sooner.', mods: {}, speed: 2, cost: { special: 1 } },
+    },
+    endings: {
+      endure: { name: 'The patient people', text: 'Your people learned to waste nothing, and never forgot it.', effect: { boon: { name: 'Nothing wasted', mods: { upkeep: -1 }, lasting: true } } },
+      profit: { name: 'Lords of the water', text: 'Everyone came to your wells, and paid.', effect: { dna: 10, boon: { name: 'Lords of the water', mods: { cha: 1, foodPerTurn: 1 }, lasting: true } } },
+      end: { name: 'The well-diggers', text: 'Your wells still run, deep and cold.', effect: { discovery: true, boon: { name: 'Deep wells', mods: { foodPerTurn: 2 }, lasting: true } } },
+    } },
+  plague: { stage: ['society', 'renaissance'], name: 'The Plague Years', icon: '🦠', start: (run) => run.stageTurn >= 8,
+    desc: 'A sickness has come, and it spreads wherever people gather.',
+    phases: [
+      { name: 'The Fever', mods: { cha: -1 }, onStart: { popPct: -0.05 } },
+      { name: 'The Dying', mods: { cha: -1, foodPerTurn: -1 }, onStart: { popPct: -0.1 } },
+      { name: 'Recovery', mods: { maxPop: 1 } },
+    ],
+    stances: {
+      endure: { name: 'Close the gates', desc: 'Shut every road and wait: fewer deaths, slow to pass.', mods: { influencePerTurn: -1 }, speed: 1, soft: true },
+      profit: { name: 'Let the neighbours suffer', desc: 'They are weaker than ever. Take what they cannot hold.', mods: { str: 1, dnaPerTurn: 1 }, speed: 1, onPick: { neighbourOpinion: -10 } },
+      end: { name: 'Send for physicians', desc: 'Pay the best healers there are: it ends sooner.', mods: {}, speed: 2, cost: { dna: 1 } },
+    },
+    endings: {
+      endure: { name: 'The walled cities', text: 'Your people sheltered behind their walls, and lived.', effect: { boon: { name: 'Walled cities', mods: { damageReduce: 1 }, lasting: true } } },
+      profit: { name: 'Fortune from the fever', text: 'Others were broken by the plague. You were not.', effect: { dna: 12 } },
+      end: { name: 'The great physicians', text: 'Your healers learned more in those years than in a century before.', effect: { boon: { name: 'Physicians', mods: { maxPop: 1, cun: 1 }, lasting: true } } },
+    } },
+  revolutions: { stage: 'colonial', name: 'The Age of Revolutions', icon: '🔥', start: (run) => run.stageTurn >= 8,
+    desc: 'New ideas are spreading: freedom, equality, the end of crowns. Your colonies are listening.',
+    phases: [
+      { name: 'Murmurs', mods: { cha: -1 }, onStart: { unrest: 10 } },
+      { name: 'Uprisings', mods: { cha: -1, str: -1 }, onStart: { unrest: 20 } },
+      { name: 'A New Order', mods: { dnaPerTurn: 1 } },
+    ],
+    stances: {
+      endure: { name: 'Crack down', desc: 'Soldiers in every street: order, for a price.', mods: { str: 1 }, speed: 1, soft: true },
+      profit: { name: 'Sell arms to every side', desc: 'Revolutions need weapons. Yours are for sale.', mods: { dnaPerTurn: 2 }, speed: 1, onPick: { overseasOpinion: -15 } },
+      end: { name: 'Reform', desc: 'Give people a voice before they take one: costly, but it ends sooner.', mods: {}, speed: 2, cost: { dna: 1 }, onPick: { unrest: -15 } },
+    },
+    endings: {
+      endure: { name: 'The iron crown', text: 'The revolutions broke on your walls.', effect: { boon: { name: 'Iron crown', mods: { str: 1, damageReduce: 1 }, lasting: true } } },
+      profit: { name: 'Merchants of war', text: 'Every side lost something. You did not.', effect: { dna: 15 } },
+      end: { name: 'A crown that listens', text: 'Your people have a voice now, and they use it for you.', effect: { unrest: -30, boon: { name: 'A crown that listens', mods: { cha: 2 }, lasting: true } } },
+    } },
+};
+
 // ======================= RIVALS =======================
 // How your Rival adapts at each of your milestones: an answer to how you have been treating it.
 G.RIVAL_ADAPT = {
@@ -980,10 +1057,13 @@ G.ROLES = {
 };
 
 // The "What's new" note on the title screen. Update it with every release.
-G.VERSION = '21.13';
+G.VERSION = '21.14';
 G.WHATS_NEW = {
-  title: 'Patch 21.13: Schemes',
+  title: 'Patch 21.14: Struggles',
   items: [
+    'Struggles: long crises that run through three phases, each changing the rules while it lasts. The Ice Age (Creature stage), the Great Drought (Tribe), the Plague Years (Society and Renaissance) and the Age of Revolutions (Colonial Age).',
+    'When one begins you choose your part: endure it (fewer losses, slow to pass), profit from it (strong while it lasts, but others suffer), or work to end it (costs something every turn, but it passes twice as fast). Each part has its own ending and its own lasting reward. You can change your part later from the Decisions tab.',
+    'Events along the way push a crisis on or hold it back: warm spells and frozen herds, hidden springs and thirsty raiders, false cures and fleeing families, pamphlets and firebrands. A chip in the top bar and a card in the World tab show where it stands.',
     'Schemes (top of the Decisions tab, from the Creature stage on): plans that take several turns. Raid a species\' nests, lure your rival into a trap, win someone over in secret, sway another people\'s leader, plant a spy ring, undermine a neighbour, win a councillor\'s heart, or expose a plotter.',
     'Pick a target and go carefully or boldly. A bar shows how far it has got, and the risk of being found out shows in words. Recruit agents (they may say no) to go faster and more safely. If you are found out, deny it, drop it, or press on in the open.',
     'Spies can bring back secrets: blackmail with them, or tell the world, using the new "Use a secret" decision.',
@@ -2020,4 +2100,4 @@ G.ACTIVITIES.push(
   { id: 'raid', name: 'Raid', target: 'species', stage: 'society', turns: 1, desc: 'Raid a neighbour people for food and Influence. Strength decides it, and they will not forget.' },
 );
 // Build stamp: index.html checks that every file comes from the same release.
-(window.PRIMORDIA_FILES = window.PRIMORDIA_FILES || {}).world = '21.13';
+(window.PRIMORDIA_FILES = window.PRIMORDIA_FILES || {}).world = '21.14';

@@ -404,6 +404,7 @@ window.G = window.G || {};
             ${tribeChips(run)}
             ${run.mind && run.stage === 'creature' ? `<span ${tappable('insight')} class="res insight" title="Insight toward ${fasc ? esc(G.innovationName(fasc, run)) : 'nothing yet'}">${ICON.insight}<b>${run.insight}</b>${fasc ? `/${G.innovationCost(run, fasc)}` : ''}</span>` : ''}
             ${gimmickChip(run)}
+            ${run.struggle && G.STRUGGLES[run.struggle.id] ? `<span class="res gimmick struggle-chip" data-act="sheet" data-arg="world" role="button" tabindex="0" title="${esc(G.STRUGGLES[run.struggle.id].name)}">${G.STRUGGLES[run.struggle.id].icon} ${esc(G.STRUGGLES[run.struggle.id].phases[run.struggle.phase].name)} ${run.struggle.progress}%</span>` : ''}
             ${run.activity ? `<span ${tappable('activity')} class="res gimmick" title="Your current Activity">${esc(G.ACTIVITY[run.activity.id].name)}${run.activity.target ? `: ${esc(run.activity.target)}` : ''}${run.activity.id === 'war' ? ` ${run.activity.score > 0 ? '+' : ''}${run.activity.score}` : ''}</span>` : ''}
           </div>
           <div class="evo" ${gateNow ? `data-act="sheet" data-arg="${gateNow.tab}" role="button" tabindex="0"` : tappable('progress')} title="${G.dnaWord(run)}">
@@ -1864,6 +1865,19 @@ window.G = window.G || {};
     return t.join('');
   }
 
+  // The crisis your lineage is living through: its phases, your part in it, and how each part ends.
+  function struggleCard(run) {
+    const st = run.struggle; const sg = st && G.STRUGGLES[st.id]; if (!sg) return '';
+    const stc = st.stance && sg.stances[st.stance];
+    return `<div class="rival-card struggle-card">
+        <div class="rival-head"><strong>${sg.icon} ${esc(sg.name)}</strong><span class="pill">${st.progress}%</span></div>
+        <span>${esc(sg.desc)}</span>
+        <span class="strain-bar"><span style="width:${st.progress}%"></span></span>
+        <ol class="phase-list">${sg.phases.map((p, i) => `<li class="${i === st.phase ? 'now' : i < st.phase ? 'past' : ''}"><b>${esc(p.name)}</b>: ${esc(G.describeMods(p.mods))}</li>`).join('')}</ol>
+        <span>Your part: <b>${stc ? esc(stc.name) : 'not chosen yet'}</b>${stc ? ` (${esc(stc.desc)})` : ''}. ${stc ? `If it ends this way: <b>${esc(sg.endings[st.stance].name)}</b>.` : ''}</span>
+        <span class="note">It moves on by itself; working to end it makes it pass twice as fast. If a new age begins first, it ends then, the way your part would end it. Events along the way push it on or hold it back. You can change your part from the Decisions tab.</span>
+      </div>`;
+  }
   // Your Rival: who they are, how far they have grown, how they adapted to you, and how to end it.
   function rivalCard(run) {
     const r = run.rival; if (!r) return '';
@@ -1883,7 +1897,7 @@ window.G = window.G || {};
     const gone = run.species.filter((s) => s.extinct);
     const ages = (run.ages || []).filter((a) => a.stage === run.stage).slice().reverse();
     const season = G.season(run);
-    return `${rivalCard(run)}${season ? `<p class="season-line"><b>${esc(season.name)}</b> · ${esc(season.desc)}</p>` : ''}
+    return `${struggleCard(run)}${rivalCard(run)}${season ? `<p class="season-line"><b>${esc(season.name)}</b> · ${esc(season.desc)}</p>` : ''}
       <ul class="rivals">${run.species.map((s, i) => {
       if (s.extinct) return '';
       const st = G.speciesStatus(s);
@@ -2846,4 +2860,4 @@ window.G = window.G || {};
   render();
 }());
 // Build stamp: index.html checks that every file comes from the same release.
-(window.PRIMORDIA_FILES = window.PRIMORDIA_FILES || {}).ui = '21.13';
+(window.PRIMORDIA_FILES = window.PRIMORDIA_FILES || {}).ui = '21.14';

@@ -3769,5 +3769,58 @@ G.EVENTS.forEach((e) => { G.EVENT[e.id] = e; });
     ] } });
   const d = G.DECISIONS[G.DECISIONS.length - 1]; G.DECISION[d.id] = d; G.EVENT[`dec_${d.id}`] = { ...d.event, id: `dec_${d.id}`, decision: d.id, stage: d.stage, prop: 'social', tags: ['decision'] };
 }());
+// ======================= STRUGGLES =======================
+// Each struggle in G.STRUGGLES opens with <id>_start (choose your part), closes with <id>_end, and has its own
+// events along the way (catalysts) that push it on or hold it back.
+(function () {
+  Object.entries(G.STRUGGLES).forEach(([id, sg]) => {
+    G.EVENT[`${id}_start`] = { id: `${id}_start`, title: sg.name, stage: sg.stage, prop: 'night', tags: ['danger'],
+      text: `${sg.desc} It will not pass quickly. What part will your kind play?`,
+      options: Object.entries(sg.stances).map(([k, stc]) => ({ label: stc.name, hint: stc.desc, result: { text: 'So be it.', stanceSet: k } })) };
+    G.EVENT[`${id}_end`] = { id: `${id}_end`, title: `The End of ${sg.name.replace(/^The /, 'the ')}`, stage: sg.stage, prop: 'rest', tags: ['social'],
+      text: `${sg.name} is over at last. How your kind came through it will be remembered.`,
+      options: [{ label: 'It is over', result: { text: 'A new day.', struggleEnd: true, anim: 'social' } }] };
+  });
+  const during = (id) => (r) => !!r.struggle && r.struggle.id === id;
+  [
+    { id: 'ice_warm_spell', struggle: 'ice_age', title: 'A Warm Spell', text: 'For a few days the ice retreats, and the ground steams.', options: [
+      { label: 'Feed while you can', result: { text: 'Your kind eats well.', food: 4, struggleProgress: 5, anim: 'eat' } },
+      { label: 'Move while the way is open', check: { stat: 'spd', diff: 4 }, success: { text: 'You get further than you dared hope.', struggleProgress: 15 }, fail: { text: 'The cold returns before you get far.', food: -2 } },
+    ] },
+    { id: 'ice_frozen_herd', struggle: 'ice_age', title: 'Frozen in the Ice', text: 'A whole herd of another kind lies frozen where the cold caught them.', options: [
+      { label: 'A feast', result: { text: 'Meat that will last for weeks.', food: 6, foodKind: 'meat', anim: 'eat' } },
+      { label: 'Share it with your neighbours', result: { text: 'They will remember this winter kindness.', food: 2, neighbourOpinion: 5, anim: 'social' } },
+    ] },
+    { id: 'drought_spring', struggle: 'drought', title: 'A Hidden Spring', text: 'A child finds water seeping from under a rock.', options: [
+      { label: 'Keep it secret', result: { text: 'Your people drink their fill.', food: 3, struggleProgress: 5 } },
+      { label: 'Tell everyone', result: { text: 'All the bands come. Some stay to help.', neighbourOpinion: 10, struggleProgress: 10, anim: 'social' } },
+    ] },
+    { id: 'drought_raiders', struggle: 'drought', title: 'Thirsty Raiders', tags: ['danger'], text: 'Desperate strangers come for your water at night.', options: [
+      { label: 'Fight them off', check: { stat: 'str', diff: 5 }, success: { text: 'They will not try again.', dna: 3, anim: 'attack' }, fail: { text: 'They take water, and lives.', popPct: -0.06, anim: 'hurt' } },
+      { label: 'Give them a little', result: { text: 'They go away grateful.', food: -3, neighbourOpinion: 8 } },
+    ] },
+    { id: 'plague_cure', struggle: 'plague', title: 'A Healer Claims a Cure', text: 'A wandering healer swears their tonic cures the fever.', options: [
+      { label: 'Try it', check: { stat: 'cun', diff: 5 }, success: { text: 'It works. The fever breaks in town after town.', struggleProgress: 20, anim: 'mutate' }, fail: { text: 'It was coloured water. People die waiting for it to work.', popPct: -0.04 } },
+      { label: 'Run them out of town', result: { text: 'No false hope here.' } },
+    ] },
+    { id: 'plague_flight', struggle: 'plague', title: 'Flight from the Cities', text: 'Families are fleeing the cities for the countryside, carrying the fever with them.', options: [
+      { label: 'Let them go', result: { text: 'The cities empty. The fever spreads.', popPct: -0.04, struggleProgress: 10 } },
+      { label: 'Close the roads', check: { stat: 'str', diff: 5 }, success: { text: 'The fever stays where it is.', loyalty: -5 }, fail: { text: 'They break through the barricades.', popPct: -0.05, loyalty: -10 } },
+    ] },
+    { id: 'rev_pamphlets', struggle: 'revolutions', title: 'Pamphlets Everywhere', text: 'Printed sheets calling for freedom are passed hand to hand in every colony.', options: [
+      { label: 'Ban them', result: { text: 'They only spread faster in secret.', unrest: 10 } },
+      { label: 'Answer them with your own', check: { stat: 'cha', diff: 5 }, success: { text: 'Your words win more hearts than theirs.', unrest: -10, struggleProgress: 10 }, fail: { text: 'Nobody believes the crown\'s pamphlets.', unrest: 5 } },
+    ] },
+    { id: 'rev_hero', struggle: 'revolutions', title: 'A Hero of the People', text: 'A young firebrand has the crowds chanting their name.', options: [
+      { label: 'Give them a seat at court', check: { stat: 'cha', diff: 5 }, success: { text: 'The firebrand becomes your loudest supporter.', unrest: -15, struggleProgress: 15 }, fail: { text: 'They refuse, and the crowds love them more.', unrest: 10 } },
+      { label: 'Arrest them', check: { stat: 'str', diff: 5 }, success: { text: 'Without them, the crowds go home.', unrest: -5 }, fail: { text: 'Riots break out across the colonies.', unrest: 20 } },
+    ] },
+  ].forEach((e) => { e.stage = 'any'; e.repeat = true; e.weight = 3; e.prop = e.prop || 'social'; e.when = during(e.struggle); G.EVENTS.push(e); G.EVENT[e.id] = e; });
+  // Changing your part partway through.
+  const d = { id: 'struggle_stance', once: false, cooldown: 8, stage: ['creature', 'tribe', 'society', 'renaissance', 'colonial'], icon: '🧭', name: 'Change your part in the crisis', show: (r) => !!r.struggle && !!r.struggle.stance,
+    cost: { food: 2 }, desc: 'Endure it, profit from it, or work to end it. You can change your mind, at a price.',
+    event: { title: 'A Change of Course', text: 'Your kind reconsiders how to face the crisis.', options: ['endure', 'profit', 'end'].map((k) => ({ label: { endure: 'Endure it', profit: 'Profit from it', end: 'Work to end it' }[k], result: { text: 'A new course.', stanceSet: k } })) } };
+  G.DECISIONS.push(d); G.DECISION[d.id] = d; G.EVENT[`dec_${d.id}`] = { ...d.event, id: `dec_${d.id}`, decision: d.id, stage: d.stage, prop: 'social', tags: ['decision'] };
+}());
 // Build stamp: index.html checks that every file comes from the same release.
-(window.PRIMORDIA_FILES = window.PRIMORDIA_FILES || {}).events = '21.13';
+(window.PRIMORDIA_FILES = window.PRIMORDIA_FILES || {}).events = '21.14';

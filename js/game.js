@@ -109,7 +109,7 @@ window.G = window.G || {};
       const list = (saved.unlocked && saved.unlocked[k]) || [];
       list.forEach((id) => { if (!m.unlocked[k].includes(id)) m.unlocked[k].push(id); });
     });
-    ['events', 'parts', 'legacies', 'evolutions', 'endings', 'discoveries', 'tribeEndings', 'societyEndings', 'traditions', 'renaissanceEndings', 'reason', 'colonialEndings', 'crown', 'rivals'].forEach((k) => { m.codex[k] = (saved.codex && saved.codex[k]) || []; });
+    ['events', 'parts', 'legacies', 'evolutions', 'endings', 'discoveries', 'tribeEndings', 'societyEndings', 'traditions', 'renaissanceEndings', 'reason', 'colonialEndings', 'crown', 'rivals', 'struggles'].forEach((k) => { m.codex[k] = (saved.codex && saved.codex[k]) || []; });
     Object.assign(m.stats, saved.stats || {});
     // Saves from before the beginner's grace: count the lineages that already left the cell stage.
     if (!saved.stats || saved.stats.creatures == null) m.stats.creatures = (saved.history || []).filter((h) => h.reached && !/^(Single cell|Multicellular)/.test(h.reached)).length + (m.stats.wins || 0);
@@ -742,6 +742,8 @@ window.G = window.G || {};
     if (run.hostility >= 4) list.push(tag({ maxPop: -2 }, 'A hostile world'));
     (run.complications || []).forEach((id) => { const c = G.COMPLICATION[id]; if (c && c.mods) list.push(tag(c.mods, `Complication: ${c.name}`)); });
     G.activeDecisionBoons(run).forEach((b) => list.push(tag(b.mods, `Decision: ${b.name}`)));
+    const sg = run.struggle && G.STRUGGLES[run.struggle.id];
+    if (sg) { const ph = sg.phases[run.struggle.phase]; list.push(tag(ph.mods, `${sg.name}: ${ph.name}`)); const stc = run.struggle.stance && sg.stances[run.struggle.stance]; if (stc) list.push(tag(stc.mods, `${sg.name}: ${stc.name}`)); }
     return list;
   }
   // Where a modifier comes from: [{ src, v }], biggest first, sources added together.
@@ -1550,6 +1552,7 @@ window.G = window.G || {};
     if (eff.heirTrait && run.heir) { const good = Object.keys(G.LEADER_TRAITS).filter((t) => !run.heir.traits.includes(t) && Object.values(G.LEADER_TRAITS[t].mods).every((v) => v >= 0)); if (good.length) { run.heir.traits.push(pick(good)); lines.push({ t: `Your heir, ${run.heir.name}, grows into the role`, good: true }); } }
     if (eff.newHeir && run.stage === 'colonial') { run.heir = newHeir(run); lines.push({ t: `${run.heir.name} is the new heir` }); }
     // Lasting changes to a society, from what it has lived through.
+    if (eff.stanceSet || eff.struggleProgress || eff.struggleEnd) lines.push(...struggleEffects(run, eff));
     if (eff.schemeEnd || eff.schemeOn || eff.targetOpinion || eff.secretGain || eff.targetWeaken || eff.plotFoiled || eff.useSecret) lines.push(...schemeEffects(run, eff));
     if (eff.dnaLoss) { const n = Math.min(run.dna, eff.dnaLoss); run.dna -= n; if (n) lines.push({ t: `−${n} ${G.dnaWord(run)}`, bad: true }); }
     if (eff.reqGrant || eff.reqRefuse || eff.reqAccept) lines.push(...answerRequest(run, eff));
@@ -1729,6 +1732,72 @@ window.G = window.G || {};
     if (hz && G.biomeMatters(run)) w *= (G.biome(run).hazards || []).includes(hz) ? 3 : 0.35;
     if (hz && G.mindRule(run, 'hazard_sense')) w *= 0.6;
     return w;
+  }
+
+  // ---------- Struggles ----------
+  // A long crisis in three phases. It moves on by itself (faster if you work to end it); its events push it on
+  // or hold it back; and the part you chose decides how it ends.
+  G.struggleStage = (sg, run) => [].concat(sg.stage).includes(run.stage);
+  G.struggleTurn = function (run) {
+    if (run.phase !== 'map') return false;
+    const st = run.struggle;
+    if (!st) {
+      if (run.turn < (run.nextStruggleCheck || 0)) return false;
+      run.nextStruggleCheck = run.turn + 1;
+      const done = run.strugglesDone || [];
+      const open = Object.entries(G.STRUGGLES).filter(([id, sg]) => !done.includes(id) && G.struggleStage(sg, run) && sg.start(run));
+      if (!open.length || rand() >= 0.06) return false;
+      const [id, sg] = pick(open);
+      run.struggle = { id, phase: 0, progress: 0, stance: null, since: run.turn };
+      applyEffects(run, sg.phases[0].onStart || {}).forEach((l) => run.notices.push(l.t));
+      log(run, `${sg.name} began.`);
+      setEvent(run, G.EVENT[`${id}_start`], -1);
+      return true;
+    }
+    const sg = G.STRUGGLES[st.id];
+    // A new age brings it to an end: it ends the way your part in it would have ended it.
+    if (!G.struggleStage(sg, run)) { st.progress = 100; run.notices.push(`A new age begins, and ${sg.name.replace(/^The /, 'the ')} comes to an end.`); setEvent(run, G.EVENT[`${st.id}_end`], -1); return true; }
+    const stc = st.stance && sg.stances[st.stance];
+    let speed = (stc && stc.speed) || 1;
+    // Working to end it costs something every turn; without it, it moves at the ordinary pace.
+    if (stc && stc.cost) {
+      const c = stc.cost;
+      const can = (!c.food || run.food >= c.food) && (!c.special || (run.special || 0) >= c.special) && (!c.dna || run.dna >= c.dna);
+      if (can) { if (c.food) G.spendFood(run, c.food); if (c.special) run.special -= c.special; if (c.dna) run.dna -= c.dna; } else speed = 1;
+    }
+    st.progress = Math.min(100, st.progress + 4 * speed);
+    const phase = st.progress >= 67 ? 2 : st.progress >= 34 ? 1 : 0;
+    if (phase !== st.phase) {
+      st.phase = phase;
+      const ph = sg.phases[phase];
+      const on = { ...(ph.onStart || {}) };
+      if (stc && stc.soft && on.popPct) on.popPct /= 2;
+      run.notices.push(`${sg.name}: ${ph.name}. ${G.describeMods(ph.mods)}.`);
+      applyEffects(run, on).forEach((l) => run.notices.push(l.t));
+      log(run, `${sg.name}: ${ph.name}.`);
+    }
+    if (st.progress >= 100) { setEvent(run, G.EVENT[`${st.id}_end`], -1); return true; }
+    return false;
+  };
+  function struggleEffects(run, eff) {
+    const lines = []; const st = run.struggle; const sg = st && G.STRUGGLES[st.id];
+    if (!sg) return lines;
+    if (eff.stanceSet && sg.stances[eff.stanceSet] && st.stance !== eff.stanceSet) {
+      st.stance = eff.stanceSet; const stc = sg.stances[eff.stanceSet];
+      lines.push({ t: `Your part: ${stc.name}${G.describeMods(stc.mods) ? ` (${G.describeMods(stc.mods)})` : ''}`, good: true });
+      if (stc.onPick) lines.push(...applyEffects(run, stc.onPick));
+    }
+    if (eff.struggleProgress) { st.progress = clamp(st.progress + eff.struggleProgress, 0, 99); lines.push({ t: `${sg.name} ${eff.struggleProgress > 0 ? 'moves on' : 'drags on'} (${eff.struggleProgress > 0 ? '+' : '−'}${Math.abs(eff.struggleProgress)}%)`, good: eff.struggleProgress > 0 }); }
+    if (eff.struggleEnd) {
+      const how = st.stance || 'endure'; const E = sg.endings[how];
+      lines.push({ t: `${sg.name} is over: ${E.name}`, good: true });
+      lines.push(...applyEffects(run, E.effect || {}));
+      (run.strugglesDone = run.strugglesDone || []).push(st.id);
+      addUnique(G.meta.codex.struggles = G.meta.codex.struggles || [], `${st.id}|${how}`);
+      log(run, `${sg.name} ended: ${E.name}.`);
+      run.struggle = null; G.saveMeta();
+    }
+    return lines;
   }
 
   // ---------- Schemes ----------
@@ -2230,6 +2299,7 @@ window.G = window.G || {};
     if (run.phase === 'end') return;
     worldTick(run);
     if (G.gimmick(run) === 'drifter' && run.turn >= (run.nextDrift || 0)) drift(run);
+    if (G.struggleTurn(run)) { save(); return; }
     if (G.schemeTurn(run)) { save(); return; }
     nextStep(run, true);
     save();
@@ -4413,4 +4483,4 @@ window.G = window.G || {};
   };
 }());
 // Build stamp: index.html checks that every file comes from the same release.
-(window.PRIMORDIA_FILES = window.PRIMORDIA_FILES || {}).game = '21.13';
+(window.PRIMORDIA_FILES = window.PRIMORDIA_FILES || {}).game = '21.14';

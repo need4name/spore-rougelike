@@ -587,7 +587,7 @@ Every stage after the cell has **its own tree**, built from that stage's decisio
 - **Requests:** council members come to you wanting things (a war, a temple, a marriage). Grant them, refuse them, or bargain.
 - **Temperament and stress:** your lineage's temperament (from the Mind stage) makes some choices cost **Strain** when you act against it. Too much Strain brings breakdowns that can become new traits.
 
-### 4. Struggles ("one crisis, many turns")
+### 4. Struggles ("one crisis, many turns") ✅ (Patch 21.14)
 - Long crises with **phases** that change depending on what everyone does: the **Ice Age** (Creature), the **Great Drought** (Tribe), the **Plague Years** (Society), the **Age of Revolutions** (Colonial).
 - Each phase changes the rules (food halves, migrations open, trade stops). **Catalysts** (your choices and others') push it to the next phase.
 - It ends in one of several ways, and you choose your role: ride it out, profit from it, or end it, each with its own reward.

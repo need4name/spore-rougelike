@@ -91,6 +91,16 @@ Spore's arc from a single cell to a civilization, rebuilt for phones: no movemen
 - **Balance** (fully upgraded earlier stages): 29 of 34 Colonial Ages won without Charters, 32 of 34 with one level of each; losses to invasions and raids.
 - **UI:** Realm, Council, Crown, Book (Crown page with the dynasty), Reason, Law, Lore tabs; heir and colonies in the Realm tab; a ⛵ colonies chip (red when one is close to rebellion); gate prompt "Claim the Imperial Crown".
 
+## Patch 21.14: Struggles
+
+- **Four crises** (`G.STRUGGLES`): the Ice Age (Creature), the Great Drought (Tribe), the Plague Years (Society and Renaissance) and the Age of Revolutions (Colonial). Each can happen once per lineage. Once its stage has run a few turns (`start`), there is a 6% chance each turn that one begins (`run.struggle`).
+- **Phases:** three, at 0%, 34% and 67% progress. Each phase's `mods` count while it lasts, and its `onStart` effects hit when it begins (population losses are halved if you endure).
+- **Your part (stance):** chosen in `<id>_start`, and changed later with the "Change your part in the crisis" decision. Endure (soft losses, ordinary pace), profit (strong mods, with an `onPick` cost to your neighbours), or end (pays a cost each turn and moves twice as fast; if you can't pay, it moves at the ordinary pace). Progress is 4% a turn × speed. At 100% comes `<id>_end`, which applies the ending for your stance (`endings`, with lasting boons) and records it in `meta.codex.struggles`. If the stage ends first, the struggle ends then, with your stance's ending.
+- **Catalysts:** two events per struggle (`struggle: id`, weight 3, only while it runs) with `struggleProgress` effects. New effects: `stanceSet`, `struggleProgress`, `struggleEnd`.
+- **Screen:** a chip in the top bar (icon, phase, %) and a card at the top of the World tab with the phases, your part and its ending.
+- **Testing tool:** `tools/sim.js` plays whole campaigns in a headless browser (`C`, `R`, `MAXED`, `H`, and `HOOK` for a script that records things in `window.__REPORT`). It replaces the scratch scripts used before.
+- **Tested** with `tools/sim.js`: 116 struggles across all four stages; 94 finished (the rest were still running when their lineage ended), with 10 of the 12 endings seen and every catalyst event.
+
 ## Patch 21.13: Schemes
 
 - **Your schemes** (`G.SCHEMES`, 8, from the Creature stage on, listed at the top of the Decisions tab): one at a time (`run.scheme`). Each has a target kind (a species, your rival, a neighbour people, a councillor, or the councillor plotting against your ruler), a driving stat, a speed and a base risk. Progress per turn is `speed + stat/2 + 3 per agent`, ×1.6 if bold. The chance per turn of being found out is `risk + 4 if bold − 1.5 per agent + 0.8 × (their Cunning − yours)`, kept within 1–25%, and is shown in words (Low, Some, High, Very high). Up to 3 agents, each costing more and joining on a Charm-weighted roll. At 100% the scheme's own event fires on the target (`scheme_<id>`); if found out, `scheme_found` lets you deny it (Charm), drop it, or press on boldly.
